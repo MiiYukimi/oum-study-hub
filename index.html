@@ -23,14 +23,14 @@
 <section class="backup-panel" id="backup" aria-labelledby="backupTitle">
   <div class="tag">BACKUP · MANUAL TRANSFER</div>
   <h2 id="backupTitle">進度備份與跨裝置搬家 📦</h2>
-  <p>不用帳號，也不用設定雲端。一次匯出兩個科目的答題、錯題、收藏和模擬考成績，再到另一台裝置匯入即可。</p>
+  <p>不用帳號，也不用設定雲端。一次匯出兩個科目的新版答題、錯題、收藏和模擬考成績；舊版 v1 紀錄若存在也會一起保留。另一台裝置匯入即可。</p>
   <div class="backup-actions">
     <button class="backup-button primary" id="exportProgress" type="button">⬇ 匯出兩科進度（JSON）</button>
     <button class="backup-button" id="importProgress" type="button">⬆ 匯入進度（JSON）</button>
     <input id="progressFile" type="file" accept=".json,application/json" style="display:none" aria-label="選擇進度備份 JSON 檔案">
   </div>
   <div id="backupStatus" class="backup-status" role="status" aria-live="polite">正在讀取這台裝置的進度…</div>
-  <p class="backup-note">⚠ 匯入會<strong>取代</strong>本裝置中備份涵蓋的科目紀錄，不會自動合併。若兩台裝置都刷過不同題目，請先決定保留哪一份，並先備份。網站仍然不會自動同步；換裝置前需要重新匯出／匯入。</p>
+  <p class="backup-note">⚠ 匯入會<strong>取代</strong>本裝置中備份涵蓋的相同科目、相同版本紀錄，不會自動合併。若兩台裝置都刷過不同題目，請先決定保留哪一份，並先備份。網站仍然不會自動同步；換裝置前需要重新匯出／匯入。</p>
 </section>
 
 <div class="footer"><strong>使用提醒：</strong>題目是根據你提供的課本改編的非官方練習題，不是 OUM 官方歷屆試題。答題進度與收藏保存在每部裝置的瀏覽器，可在上方手動匯出／匯入備份；不會自動跨裝置同步。這個 GitHub Pages 網站是公開連結，請勿在網站內填寫私人資料。</div></main>
@@ -38,8 +38,8 @@
 (function(){
   'use strict';
   var definitions=[
-    {code:'MPU3223_V2',name:'Entrepreneurship 2',key:'mpu3223-mcq-300-v1',topicCount:10},
-    {code:'ABCM2103',name:'Information Technology, Media and Society',key:'abcm2103-mcq-270-v1',topicCount:9}
+    {code:'MPU3223_V2',name:'Entrepreneurship 2',key:'mpu3223-mcq-300-v2',legacyKey:'mpu3223-mcq-300-v1',topicCount:10},
+    {code:'ABCM2103',name:'Information Technology, Media and Society',key:'abcm2103-mcq-270-v2',legacyKey:'abcm2103-mcq-270-v1',topicCount:9}
   ];
   var status=document.getElementById('backupStatus');
   var picker=document.getElementById('progressFile');
@@ -84,10 +84,10 @@
     });
     return true;
   }
-  function getSubjects(){
+  function getSubjects(legacy){
     var subjects={};
     definitions.forEach(function(def){
-      var raw=localStorage.getItem(def.key);
+      var raw=localStorage.getItem(legacy?def.legacyKey:def.key);
       if(raw===null)return;
       var saved=JSON.parse(raw);
       validate(saved,def);
@@ -98,20 +98,21 @@
   function summary(){
     try{
       var subjects=getSubjects();
+      var oldSubjects=getSubjects(true);
       var lines=definitions.map(function(def){
         var v=subjects[def.code];
-        if(!v)return def.code+'：尚無紀錄';
+        if(!v)return def.code+'：新版尚無紀錄'+(oldSubjects[def.code]?'（有舊版紀錄已保存）':'');
         var qs=new Set(Object.keys(v.practice||{}).concat(Object.keys(v.attempted||{})));
         var wrong=Object.values(v.mistakes||{}).filter(Boolean).length;
         var saved=Object.values(v.bookmarks||{}).filter(Boolean).length;
         var exams=Object.values(v.mocks||{}).filter(function(m){return m&&m.submitted;}).length;
         return def.code+'：已作答 '+qs.size+' 題 · 錯題 '+wrong+' · 收藏 '+saved+' · 完成模擬考 '+exams+' 章';
       });
-      report('本裝置的進度：\n'+lines.join('\n'));
+      report('新版題庫 v2 進度：\n'+lines.join('\n')+(Object.keys(oldSubjects).length?'\n舊版 v1 也有保存；匯出時會一併備份。':''));
     }catch(e){report('無法讀取部分本機紀錄：'+e.message,'error');}
   }
   function createDownload(subjects){
-    var backup={format:'oum-study-hub-progress',version:1,createdAt:new Date().toISOString(),subjects:subjects};
+    var backup={format:'oum-study-hub-progress',version:2,createdAt:new Date().toISOString(),subjects:subjects,legacySubjects:getSubjects(true)};
     var blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json;charset=utf-8'});
     var url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;
@@ -122,9 +123,9 @@
   document.getElementById('exportProgress').addEventListener('click',function(){
     try{
       var subjects=getSubjects();
-      if(!Object.keys(subjects).length){report('目前沒有可匯出的進度。請先進入任一科作答或收藏題目。','error');return;}
+      if(!Object.keys(subjects).length&&!Object.keys(getSubjects(true)).length){report('目前沒有可匯出的進度。請先進入任一科作答或收藏題目。','error');return;}
       createDownload(subjects);
-      report('備份檔已開始下載（'+Object.keys(subjects).join('、')+'）。請把 JSON 檔保存在手機／雲端硬碟，然後到另一台裝置匯入。','success');
+      report('新版進度與現有舊版紀錄都已開始下載。請保留這份 JSON，到另一台裝置匯入。','success');
     }catch(e){report('匯出失敗：'+e.message,'error');}
   });
   document.getElementById('importProgress').addEventListener('click',function(){picker.value='';picker.click();});
@@ -135,15 +136,20 @@
       if(file.size>2000000)throw new Error('檔案太大，這不是正常的進度備份檔。');
       var raw=await file.text();
       var data=JSON.parse(raw);
-      if(!isRecord(data)||data.format!=='oum-study-hub-progress'||data.version!==1||!isRecord(data.subjects))throw new Error('這不是 OUM Study Hub 支援的備份檔。');
-      var names=Object.keys(data.subjects),approved={};
+      if(!isRecord(data)||data.format!=='oum-study-hub-progress'||![1,2].includes(data.version)||!isRecord(data.subjects))throw new Error('這不是 OUM Study Hub 支援的備份檔。');
+      var upgraded=data.version===2;
+      var current=upgraded?data.subjects:{};
+      var legacy=upgraded?(data.legacySubjects||{}):data.subjects;
+      if(!isRecord(current)||!isRecord(legacy))throw new Error('備份檔科目格式不正確。');
+      var names=Array.from(new Set(Object.keys(current).concat(Object.keys(legacy))));
+      var approved={};
       if(!names.length||names.some(function(n){return !definitions.some(function(d){return d.code===n;});}))throw new Error('備份檔沒有支援的科目資料。');
       definitions.forEach(function(def){
-        if(!Object.prototype.hasOwnProperty.call(data.subjects,def.code))return;
-        validate(data.subjects[def.code],def);
-        approved[def.key]=JSON.stringify(data.subjects[def.code]);
+        if(Object.prototype.hasOwnProperty.call(current,def.code)){validate(current[def.code],def);approved[def.key]=JSON.stringify(current[def.code]);}
+        if(Object.prototype.hasOwnProperty.call(legacy,def.code)){validate(legacy[def.code],def);approved[def.legacyKey]=JSON.stringify(legacy[def.code]);}
       });
-      var message='你要匯入 '+names.join('、')+' 的進度嗎？\n\n注意：會【覆蓋】這台裝置中相同科目的舊紀錄，不能自動合併。\n\n如果這台裝置已經做過題，建議先按取消並匯出一份備份。';
+      var message='要匯入 '+names.join('、')+' 的進度嗎？\n\n包含'+(Object.keys(current).length?'新版 v2':'')+(Object.keys(legacy).length?' 舊版 v1':'')+'紀錄。\n\n注意：會【覆蓋】這台裝置中相同科目、相同版本的紀錄，不能自動合併。\n\n請先在本機另存一份 JSON 備份再確認。';
+
       if(!confirm(message)){report('已取消匯入，本機進度沒有更改。');return;}
       var previous={};
       Object.keys(approved).forEach(function(key){previous[key]=localStorage.getItem(key);});
