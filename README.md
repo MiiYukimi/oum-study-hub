@@ -19,6 +19,10 @@ Once GitHub Pages is enabled (Settings → Pages → Deploy from a branch → ma
 Both subjects have immediate-feedback practice, 30-question mock tests, Chinese explanations, wrong-answer review, bookmarks, search, light/dark mode, and mobile-responsive layouts.
 
 
+## Exam-level v2
+
+On 2026-12-01, both question banks were revised with harder scenario-based prompts and more plausible distractors. The study-site URLs and total question counts are unchanged. Version 2 progress uses separate browser storage keys so previously answered questions are not mis-scored after answer choices change. **Old v1 progress remains stored as an archive**, and the Study Hub JSON export/import now supports both v1 and v2 records. New v2 questions begin with a fresh attempt history.
+
 ## Progress backup / 手動跨裝置同步
 
 Open [the Study Hub homepage](https://miiyukimi.github.io/oum-study-hub/#backup) or use **進度備份／匯入** in either subject's toolbar.
